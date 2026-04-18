@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Parts Generator</title>
+<style>
+body{font-family:Arial;padding:20px;background:#111;color:#fff;}
+textarea,input{width:100%;margin:10px 0;padding:10px;}
+button{padding:12px;background:#d62828;color:#fff;border:none;cursor:pointer;font-size:16px;}
+#output{white-space:pre-wrap;background:#000;color:#0f0;padding:15px;margin-top:20px;}
+</style>
+</head>
+
+<body>
+
+<h2>Parts Page Generator</h2>
+
+<textarea id="input" placeholder="Paste parts list here"></textarea>
+<input id="img" placeholder="Paste diagram image URL">
+
+<button onclick="generate()">Generate Code</button>
+
+<pre id="output"></pre>
+
+<script>
+function generate(){
+
+let raw=document.getElementById("input").value;
+let img=document.getElementById("img").value;
+
+let lines=raw.split("\n");
+let rows=[];
+let current={};
+
+lines.forEach(line=>{
+line=line.trim();
+
+if(/^\d+/.test(line)){
+if(current.part){rows.push(current);current={};}
+current.index=line.split(" ")[0];
+current.name=line.replace(current.index,"").trim();
+}
+else if(/^[A-Z0-9\\-]+$/.test(line)){
+current.part=line;
+}
+else if(line.includes("$")){
+let p=line.split("$");
+current.price="$"+parseFloat(p[p.length-1]).toFixed(2);
+}
+else if(/^\d+$/.test(line)){
+current.qty=line;
+}
+});
+
+if(current.part)rows.push(current);
+
+let tableRows=rows.map(r=>`
+<tr data-part="${r.part}" data-qty="${r.qty||1}">
+<td>${r.index}</td>
+<td>${r.part}</td>
+<td>${r.name}</td>
+<td>${r.price}</td>
+<td>${r.qty||1}</td>
+</tr>`).join("");
+
+let output=`
+<style>
+.parts-wrapper{display:flex;gap:30px;flex-wrap:wrap;}
+.diagram-box{flex:1;min-width:400px;border:1px solid #ddd;padding:10px;}
+.parts-box{flex:1;min-width:400px;border:1px solid #ddd;max-height:600px;overflow:auto;}
+.parts-table{width:100%;border-collapse:collapse;font-size:14px;}
+.parts-table th{background:#111;color:#fff;padding:8px;}
+.parts-table td{padding:8px;border-bottom:1px solid #eee;cursor:pointer;}
+.parts-table tr:hover td{background:#fff3cd !important;font-weight:bold;}
+#cart-items div{padding:6px 0;border-bottom:1px solid #eee;font-size:14px;}
+#submit-parts-btn{margin-top:15px;padding:12px;background:#d62828;color:#fff;border:none;width:100%;cursor:pointer;font-weight:bold;font-size:16px;}
+</style>
+
+<div class="parts-wrapper">
+<div class="diagram-box">
+<div style="background:#fff3cd;padding:10px;margin-bottom:10px;font-weight:bold;">Click parts on table to add</div>
+<img src="${img}">
+</div>
+
+<div class="parts-box">
+<table class="parts-table">
+<tbody>
+<tr>
+<th>#</th><th>Part #</th><th>Description</th><th>Price</th><th>Qty</th>
+</tr>
+${tableRows}
+</tbody>
+</table>
+</div>
+</div>
+
+<div style="margin-top:20px;">
+<h3>Selected Parts</h3>
+<div id="cart-items"></div>
+<div id="cart-total"></div>
+<form id="parts-form" action="/pages/parts-request-page-2.html" method="POST">
+<input id="parts_data" name="parts_data" type="hidden"/>
+<button id="submit-parts-btn">Submit Parts Request</button>
+</form>
+</div>
+
+<script>
+window.addEventListener("load",function(){
+var cart=JSON.parse(localStorage.getItem("partsCart"))||[];
+
+document.querySelectorAll(".parts-table tr[data-part]").forEach(function(row){
+row.addEventListener("click",function(){
+var cells=row.querySelectorAll("td");
+var part=row.getAttribute("data-part")||"";
+var name=cells[2]?cells[2].innerText:"";
+var price=parseFloat((cells[3]?cells[3].innerText:"0").replace(/[^0-9.]/g,""))||0;
+var qty=parseInt(row.getAttribute("data-qty"))||1;
+
+cart.push({part,name,price,qty});
+localStorage.setItem("partsCart",JSON.stringify(cart));
+render();
+});
+});
+
+function render(){
+var box=document.getElementById("cart-items");
+var totalBox=document.getElementById("cart-total");
+if(!box)return;
+
+box.innerHTML="";
+var total=0;
+
+cart.forEach(function(item){
+var line=item.price*item.qty;
+total+=line;
+var div=document.createElement("div");
+div.innerText=item.name+" ("+item.part+") x"+item.qty;
+box.appendChild(div);
+});
+
+if(totalBox){
+totalBox.innerText="Total: $"+total.toFixed(2);
+}
+}
+
+render();
+});
+<\/script>
+`;
+
+document.getElementById("output").textContent=output;
+}
+</script>
+
+</body>
+</html>
